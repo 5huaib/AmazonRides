@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amazon Rides - Driver d1</title> <!-- Change 'd1' for each driver -->
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        #map, #map-mobile { width: 100%; height: 100%; background-color: #e5e7eb; }
+        #map { height: 100vh; }
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background-color: transparent; }
+    </style>
+</head>
+<body class="md:flex bg-gray-100">
+
+    <div class="md:w-2/3 md:block hidden">
+        <div id="map"></div>
+    </div>
+
+    <div class="w-full md:w-1/3 min-h-screen bg-white shadow-lg md:shadow-none p-8 flex flex-col justify-between overflow-y-auto custom-scrollbar">
+        
+        <div class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-900">Driver Dashboard</h1>
+            <p class="text-sm text-gray-500">Manage incoming ride requests.</p>
+        </div>
+
+        <div class="mb-6 flex items-center space-x-4">
+            <h2 class="text-xl font-semibold text-gray-700">Driver ID:</h2>
+            <p id="driverIdDisplay" class="p-2 border rounded-md font-mono bg-gray-100">d1</p> <!-- Change for each driver -->
+        </div>
+
+        <div id="pendingRidesContainer" class="flex-grow space-y-4">
+            <h3 class="text-lg font-bold text-gray-700">Pending Ride Requests</h3>
+            <div id="rideRequestsList" class="space-y-4"></div>
+        </div>
+
+        <div id="activeRidePanel" class="hidden mt-6 p-4 rounded-xl bg-blue-600 text-white shadow-lg">
+            <h3 class="text-xl font-bold mb-2">Active Ride</h3>
+            <div id="activeRideInfo" class="space-y-1 text-sm"></div>
+            <p class="text-sm mt-4">Tracking user...</p>
+        </div>
+
+        <div id="map-container-mobile" class="mt-6 md:hidden">
+            <div id="map-mobile" class="w-full h-80 rounded-lg"></div>
+        </div>
+        
+        <div class="text-center py-4 border-t border-gray-200 mt-8">
+            <p class="text-sm text-gray-500">Amazon Rides</p>
+        </div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script>
+        const socket = io('http://localhost:3000');
+        const driverId = 'd1'; // Change for each driver: d1, d2, ..., d5
+        
+        socket.on('connect', () => {
+            console.log('Connected to central server');
+            socket.emit('driverConnect', driverId);
+        });
+
+        const pendingRidesList = document.getElementById('rideRequestsList');
+        const activeRidePanel = document.getElementById('activeRidePanel');
+        const activeRideInfo = document.getElementById('activeRideInfo');
+        const driverIdDisplay = document.getElementById('driverIdDisplay');
+        const mapContainerMobile = document.getElementById('map-container-mobile');
+
+        let map; let mapMobile;
+        let pendingRideMarkers = {};
+        let userMarker; let userMarkerMobile; let driverMarker; let driverMarkerMobile;
+        let locationInterval;
+        let currentOrderId = null;
+
+        const userIcon = L.icon({
+            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+            iconSize: [25, 41], iconAnchor: [12, 41],
+        });
+        const driverIcon = L.icon({
+            iconUrl: 'https://em-content.zobj.net/source/apple/354/automobile_1f697.png',
+            iconSize: [42, 42], iconAnchor: [21, 42],
+        });
+        const destinationIcon = L.icon({
+            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+            iconSize: [25, 41], iconAnchor: [12, 41],
+        });
+
+        const bangaloreCenter = [12.9716, 77.5946];
+
+        function initMaps() {
+            map = L.map('map').setView(bangaloreCenter, 12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+            mapMobile = L.map('map-mobile').setView(bangaloreCenter, 12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(mapMobile);
+            driverIdDisplay.textContent = driverId;
+        }
+
+        // Listen for ride requests from server
+        socket.on('rideRequest', (data) => {
+            console.log('Ride request received:', data);
+            renderPendingRide(data);
+        });
+
+        function renderPendingRide(data) {
+            pendingRidesList.innerHTML = '';
+            const rideCard = document.createElement('div');
+            rideCard.className = 'p-4 rounded-lg shadow-md bg-gray-100 flex justify-between items-center';
+            rideCard.innerHTML = `
+                <div>
+                    <p class="font-bold">Ride Request from ${data.userId}</p>
+                </div>
+                <button class="accept-btn bg-green-500 text-white text-sm px-4 py-2 rounded-md hover:bg-green-600 transition">Accept</button>
+            `;
+            pendingRidesList.appendChild(rideCard);
+            document.querySelector('.accept-btn').addEventListener('click', () => {
+                socket.emit('acceptRide', { driverId, userId: data.userId });
+                pendingRidesList.innerHTML = '<p class="text-gray-500">Ride accepted. Waiting for assignment...</p>';
+            });
+        }
+
+        // Listen for assignment
+        socket.on('assigned', (data) => {
+            document.getElementById('pendingRidesContainer').classList.add('hidden');
+            activeRidePanel.classList.remove('hidden');
+            mapContainerMobile.classList.remove('hidden');
+            activeRideInfo.innerHTML = `
+                <p><strong>Status:</strong> Assigned to ${data.userId}</p>
+            `;
+            initMaps();
+            // Simulate map updates (in real app, poll location)
+            setTimeout(() => {
+                activeRideInfo.innerHTML += '<p>Driver is on the way...</p>';
+            }, 10000);
+        });
+
+        // Listen for ride complete
+        socket.on('rideComplete', (data) => {
+            activeRidePanel.classList.add('hidden');
+            document.getElementById('pendingRidesContainer').classList.remove('hidden');
+            alert(data);
+        });
+
+        document.addEventListener('DOMContentLoaded', initMaps);
+    </script>
+</body>
+</html>

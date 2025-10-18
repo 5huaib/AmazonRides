@@ -1,0 +1,103 @@
+╔════════════════════════════════════════════════════════════════╗
+║                                                                ║
+║        🚗  AMAZON RIDES - QUICK REFERENCE CARD  🚗            ║
+║                                                                ║
+╚════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────┐
+│  📊 CURRENT STATUS                                              │
+└─────────────────────────────────────────────────────────────────┘
+
+  ✅ Central Server:  Port 3000
+  ✅ 5 Drivers:       Ports 3001-3005
+  ✅ 10 Users:        Ports 3006-3015
+  ✅ Database:        PostgreSQL (amazon_rides)
+
+┌─────────────────────────────────────────────────────────────────┐
+│  🌐 QUICK ACCESS URLS                                           │
+└─────────────────────────────────────────────────────────────────┘
+
+  DRIVERS:
+    http://localhost:3001  (d1)    http://localhost:3002  (d2)
+    http://localhost:3003  (d3)    http://localhost:3004  (d4)
+    http://localhost:3005  (d5)
+
+  USERS:
+    http://localhost:3006  (u1)    http://localhost:3007  (u2)
+    http://localhost:3008  (u3)    http://localhost:3009  (u4)
+    http://localhost:3010  (u5)    http://localhost:3011  (u6)
+    http://localhost:3012  (u7)    http://localhost:3013  (u8)
+    http://localhost:3014  (u9)    http://localhost:3015  (u10)
+
+┌─────────────────────────────────────────────────────────────────┐
+│  ⚡ QUICK COMMANDS                                               │
+└─────────────────────────────────────────────────────────────────┘
+
+  Start All Users:        ./start_all_users.sh
+  Start All Drivers:      ./start_all_drivers.sh
+  
+  Open All Users:         ./open_all_users.sh
+  Open All Drivers:       ./open_all_drivers.sh
+  
+  Stop Everything:        ./stop.sh
+  Check Status:           lsof -i :3000-3015 | grep LISTEN
+
+┌─────────────────────────────────────────────────────────────────┐
+│  🧪 TESTING SCENARIOS                                           │
+└─────────────────────────────────────────────────────────────────┘
+
+  1. SINGLE RIDE:
+     • Open User 1 (3006) + Driver 1 (3001)
+     • User requests → Driver accepts → Ride completes
+  
+  2. CONCURRENT RIDES:
+     • Open Users 1-5 + Drivers 1-5
+     • All users request simultaneously
+     • Watch 5 parallel rides
+  
+  3. QUEUING SYSTEM:
+     • Open Users 1-7 + Drivers 1-5
+     • 7 requests, 5 drivers
+     • Users 6-7 queued, auto-assigned when driver free
+
+┌─────────────────────────────────────────────────────────────────┐
+│  📝 LOGS & DEBUGGING                                            │
+└─────────────────────────────────────────────────────────────────┘
+
+  View User Log:          tail -f logs/user1.log
+  View Driver Log:        tail -f logs/driver1.log
+  View All Logs:          tail -f logs/*.log
+
+┌─────────────────────────────────────────────────────────────────┐
+│  🗄️  DATABASE QUERIES                                            │
+└─────────────────────────────────────────────────────────────────┘
+
+  All Rides:
+    psql -U amazon_user -d amazon_rides -c "SELECT * FROM rides;"
+  
+  Active Rides:
+    psql -U amazon_user -d amazon_rides -c \
+    "SELECT * FROM rides WHERE status='accepted';"
+  
+  Driver Status:
+    psql -U amazon_user -d amazon_rides -c \
+    "SELECT driver_id, available, assigned_user_id FROM drivers;"
+
+┌─────────────────────────────────────────────────────────────────┐
+│  🎯 NEXT STEPS                                                  │
+└─────────────────────────────────────────────────────────────────┘
+
+  1. ✓ All servers are running
+  2. ✓ Browser tabs opened (15 tabs total)
+  3. → Start requesting rides from users
+  4. → Watch drivers accept rides
+  5. → Monitor database for real-time updates
+  6. → Test the queuing system
+  7. → Enjoy your Amazon Rides app! 🎉
+
+╔════════════════════════════════════════════════════════════════╗
+║  For detailed instructions, see:                               ║
+║  • ALL_SERVERS_RUNNING.md                                      ║
+║  • HOW_TO_OPEN_USERS.md                                        ║
+║  • SETUP_COMPLETE.md                                           ║
+╚════════════════════════════════════════════════════════════════╝
